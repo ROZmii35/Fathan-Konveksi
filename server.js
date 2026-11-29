@@ -3,6 +3,8 @@ const express = require('express');
 const cors = require('cors');
 const { createClient } = require('@supabase/supabase-js');
 
+const authRoutes = require('./src/routes/authRoutes');
+
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -14,6 +16,9 @@ const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY
 app.get('/', (req, res) => {
     res.send('Server Konveksi Jalan! 🚀');
 });
+
+// Pasang authRoutes di sini
+app.use('/api', authRoutes);
 
 // Contoh Endpoint untuk ambil data produk (Nanti bisa dipisah ke folder routes)
 app.get('/api/products', async (req, res) => {
