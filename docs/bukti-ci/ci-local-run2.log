@@ -1,0 +1,10 @@
+﻿Security CI (reproduksi lokal) - 2026-12-05 21:42:57
+node    | npm ci (backend)             | LULUS  |  16.4 dtk | added 348 packages in 15s
+node    | npm audit --audit-level=high (be) | LULUS  |   3.6 dtk | 6 moderate severity vulnerabilities
+node    | npm test (backend)           | LULUS  |  17.8 dtk | # pass 32 / # fail 0
+node    | npm ci (frontend)            | LULUS  |   6.6 dtk | added 70 packages in 5s
+node    | npm audit (frontend)         | LULUS  |   3.6 dtk | found 0 vulnerabilities
+python  | pip install -r requirements  | LULUS  |   1.7 dtk | 
+python  | pytest security/tests        | LULUS  |   1.0 dtk | 14 passed in 0.31s
+python  | bandit (gate Medium/High)    | LULUS  |   0.8 dtk | 
+python  | pip-audit -r requirements    | LULUS  |  29.4 dtk | python.exe : No known vulnerabilities found

@@ -1,0 +1,13 @@
+{
+  "name": "fmk-sast-js",
+  "private": true,
+  "description": "SAST JavaScript FMK: ESLint + eslint-plugin-security",
+  "scripts": {
+    "scan": "cd ../../backend && node ../security/sast-js/node_modules/eslint/bin/eslint.js -c ../security/sast-js/eslint.config.mjs src"
+  },
+  "devDependencies": {
+    "eslint": "9.39.5",
+    "eslint-plugin-security": "3.0.1",
+    "globals": "17.15.0"
+  }
+}
