@@ -1,22 +1,31 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth, homeFor } from '../../auth.jsx';
-import { ErrorBox, Field, Icon, useAction, useLoad } from '../../ui.jsx';
+import { ErrorBox, Field, Icon, useAction, useColors, useLoad } from '../../ui.jsx';
+import { Logo } from '../../components.jsx';
 
 export function AuthShell({ children }) {
+  const colors = useColors();
   return (
     <div className="auth-page">
-      <Link to="/" className="auth-back"><Icon name="back" size={16} /> Kembali ke beranda</Link>
-      <div className="auth-card">
-        <div className="card">
-          <div className="brand" style={{ padding: 0 }}>
-            <span className="brand-mark">FMK</span>
-            <span className="brand-sub">Fathan Mubina Konveksi</span>
+      <aside className="auth-side">
+        <Link to="/" aria-label="Beranda FMK" style={{ textDecoration: 'none' }}><Logo light /></Link>
+        <div>
+          <h2>Pesanan hijab dan seragam, <em>tercatat rapi</em> dari DP sampai serah terima.</h2>
+          <p>Masuk untuk memantau tahap jahitan, tagihan, dan riwayat pesanan Anda, atau mengelola produksi bila Anda staf FMK.</p>
+          <div className="auth-swatches" aria-hidden="true">
+            {colors.slice(0, 9).map((c, i) => <span key={c.name} style={{ background: c.hex, '--i': i }} />)}
           </div>
-          {children}
         </div>
-        <p className="small muted" style={{ textAlign: 'center', marginTop: 20 }}>© {new Date().getFullYear()} Fathan Mubina Konveksi</p>
-      </div>
+        <small style={{ color: 'rgba(234,243,237,.5)' }}>© {new Date().getFullYear()} Fathan Mubina Konveksi</small>
+      </aside>
+      <main className="auth-main">
+        <Link to="/" className="auth-back"><Icon name="back" size={16} /> Kembali ke beranda</Link>
+        <div className="auth-card">
+          <div className="auth-mobile-logo"><Logo /></div>
+          <div className="card">{children}</div>
+        </div>
+      </main>
     </div>
   );
 }

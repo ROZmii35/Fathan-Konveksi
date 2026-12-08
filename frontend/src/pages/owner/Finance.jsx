@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, download } from '../../api.js';
 import { ErrorBox, Field, Icon, Loading, Modal, Tabs, useAction, useLoad, useToast } from '../../ui.jsx';
 import { rp, dateShort, monthLabel, thisMonth, todayISO } from '../../format.js';
+import { CountUp } from '../../motion.jsx';
 
 function lastMonths(n = 12) {
   const out = [];
@@ -103,10 +104,10 @@ export default function Finance() {
         <>
           <div className="card" style={{ marginBottom: 20 }}>
             <div className="stat-grid">
-              <div className="stat"><div className="stat-label">Saldo awal, {dateShort(b.start)}</div><div className="stat-value money">{rp(b.opening)}</div></div>
-              <div className="stat"><div className="stat-label">Kas masuk</div><div className="stat-value money">{rp(b.masuk)}</div></div>
-              <div className="stat"><div className="stat-label">Kas keluar</div><div className="stat-value money">{rp(b.keluar)}</div></div>
-              <div className="stat"><div className="stat-label">Saldo {month === thisMonth() ? `sekarang, ${dateShort(todayISO())}` : `akhir, ${dateShort(b.end)}`}</div><div className="stat-value money">{rp(b.closing)}</div></div>
+              <div className="stat"><div className="stat-label">Saldo awal, {dateShort(b.start)}</div><div className="stat-value money"><CountUp value={b.opening} format={rp} /></div></div>
+              <div className="stat"><div className="stat-label">Kas masuk</div><div className="stat-value money"><CountUp value={b.masuk} format={rp} /></div></div>
+              <div className="stat"><div className="stat-label">Kas keluar</div><div className="stat-value money"><CountUp value={b.keluar} format={rp} /></div></div>
+              <div className="stat"><div className="stat-label">Saldo {month === thisMonth() ? `sekarang, ${dateShort(todayISO())}` : `akhir, ${dateShort(b.end)}`}</div><div className="stat-value money"><CountUp value={b.closing} format={rp} /></div></div>
             </div>
           </div>
 

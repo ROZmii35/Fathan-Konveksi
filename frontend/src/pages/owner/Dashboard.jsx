@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ErrorBox, Icon, Loading, useLoad } from '../../ui.jsx';
 import { rp, dateDay, dateShort, monthLabel, monthShort, todayISO } from '../../format.js';
+import { CountUp } from '../../motion.jsx';
 
 function FlowChart({ flow }) {
   const max = Math.max(1, ...flow.flatMap((f) => [f.masuk, f.keluar]));
@@ -20,8 +21,8 @@ function FlowChart({ flow }) {
         const x = pad + i * step + step / 2;
         return (
           <g key={f.month}>
-            <rect x={x - bw - 2} y={y(f.masuk)} width={bw} height={H - y(f.masuk)} fill="#2b6248" rx="2"><title>{`Masuk ${rp(f.masuk)}`}</title></rect>
-            <rect x={x + 2} y={y(f.keluar)} width={bw} height={H - y(f.keluar)} fill="#c98a1a" rx="2"><title>{`Keluar ${rp(f.keluar)}`}</title></rect>
+            <rect x={x - bw - 2} y={y(f.masuk)} width={bw} height={H - y(f.masuk)} fill="#2b6248" rx="3" className="chart-bar" style={{ animationDelay: `${i * 80}ms` }}><title>{`Masuk ${rp(f.masuk)}`}</title></rect>
+            <rect x={x + 2} y={y(f.keluar)} width={bw} height={H - y(f.keluar)} fill="#d9a51e" rx="3" className="chart-bar" style={{ animationDelay: `${i * 80 + 40}ms` }}><title>{`Keluar ${rp(f.keluar)}`}</title></rect>
             <text x={x} y={H + 18} fontSize="11" fill="#3b4a42" textAnchor="middle">{monthShort(f.month)}</text>
           </g>
         );
@@ -55,12 +56,12 @@ export default function Dashboard() {
       <div className="card" style={{ marginBottom: 20 }}>
         <div className="card-head"><strong>Bulan ini, {monthLabel(d.month)} sampai {dateShort(todayISO())}</strong></div>
         <div className="stat-grid">
-          <div className="stat"><div className="stat-label">Kas masuk</div><div className="stat-value money">{rp(d.kas_masuk)}</div><div className="stat-note">Dari {d.payments_count} pembayaran pelanggan</div></div>
-          <div className="stat"><div className="stat-label">Kas keluar</div><div className="stat-value money">{rp(d.kas_keluar)}</div><div className="stat-note">Bahan, upah jahit, operasional, pengiriman</div></div>
-          <div className="stat"><div className="stat-label">Arus kas bersih</div><div className="stat-value money">{rp(d.kas_masuk - d.kas_keluar)}</div><div className="stat-note">Saldo sekarang {rp(d.saldo)}</div></div>
-          <div className="stat"><div className="stat-label">Pesanan aktif</div><div className="stat-value">{d.active_orders}</div><div className="stat-note">{d.due_this_week} bertenggat 7 hari ke depan</div></div>
-          <div className="stat"><div className="stat-label">Pesanan selesai</div><div className="stat-value">{d.finished_this_month}</div><div className="stat-note">{d.handed_over_this_month} sudah diserahkan ke pelanggan</div></div>
-          <div className="stat"><div className="stat-label">Tagihan belum lunas</div><div className="stat-value money">{rp(d.receivables_total)}</div><div className="stat-note">{d.receivables.length} pesanan, urut tenggat</div></div>
+          <div className="stat"><div className="stat-label">Kas masuk</div><div className="stat-value money"><CountUp value={d.kas_masuk} format={rp} /></div><div className="stat-note">Dari {d.payments_count} pembayaran pelanggan</div></div>
+          <div className="stat"><div className="stat-label">Kas keluar</div><div className="stat-value money"><CountUp value={d.kas_keluar} format={rp} /></div><div className="stat-note">Bahan, upah jahit, operasional, pengiriman</div></div>
+          <div className="stat"><div className="stat-label">Arus kas bersih</div><div className="stat-value money"><CountUp value={d.kas_masuk - d.kas_keluar} format={rp} /></div><div className="stat-note">Saldo sekarang {rp(d.saldo)}</div></div>
+          <div className="stat"><div className="stat-label">Pesanan aktif</div><div className="stat-value"><CountUp value={d.active_orders} /></div><div className="stat-note">{d.due_this_week} bertenggat 7 hari ke depan</div></div>
+          <div className="stat"><div className="stat-label">Pesanan selesai</div><div className="stat-value"><CountUp value={d.finished_this_month} /></div><div className="stat-note">{d.handed_over_this_month} sudah diserahkan ke pelanggan</div></div>
+          <div className="stat"><div className="stat-label">Tagihan belum lunas</div><div className="stat-value money"><CountUp value={d.receivables_total} format={rp} /></div><div className="stat-note">{d.receivables.length} pesanan, urut tenggat</div></div>
         </div>
       </div>
 

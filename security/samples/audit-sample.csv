@@ -1,0 +1,15 @@
+time,role,event,outcome
+2026-12-05T09:00:01,customer,auth.password_login,failure
+2026-12-05T09:00:40,customer,auth.password_login,failure
+2026-12-05T09:01:10,customer,auth.password_login,failure
+2026-12-05T09:01:55,customer,auth.password_login,failure
+2026-12-05T09:02:30,customer,auth.password_login,failure
+2026-12-05T09:03:00,customer,order.view,denied
+2026-12-05T09:03:20,customer,finance.view,denied
+2026-12-05T09:05:00,admin,order.advance,denied
+2026-12-05T09:06:00,owner,auth.password_login,success
+2026-12-05T09:07:00,owner,audit.verify,success
+2026-12-05T09:08:00,admin,stock.move,success
+2026-12-05T09:09:00,customer,order.request,success
+2026-12-05T09:10:00,customer,payment.proof,denied
+2026-12-05T09:11:00,owner,report.export,success

@@ -1,0 +1,6 @@
+# Dependensi security toolkit FMK, dipin ke versi yang telah diperiksa pip-audit (5 Des 2026).
+# Pembaruan dilakukan sengaja: ubah versi -> jalankan pip-audit + pytest -> commit.
+requests==2.34.2
+pytest==9.2.0
+bandit==1.9.4
+pip-audit==2.10.1
