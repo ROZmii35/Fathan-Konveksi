@@ -1,0 +1,129 @@
+######################################################################
+#  BUKTI PENGUJIAN KEAMANAN (RED TEAM) - WEBSITE FMK
+#  Fathan Mubina Konveksi | UTS Manajemen Proyek 2
+#  Semua pengujian dijalankan nyata terhadap server lokal.
+######################################################################
+
+======================================================================
+  LAPORAN PENGUJIAN RED TEAM - WEBSITE FMK (Fathan Mubina Konveksi)
+  Dijalankan otomatis terhadap http://localhost:5000
+  Tanggal: 5/12/2026, 20.46.19
+======================================================================
+----------------------------------------------------------------------
+SERANGAN 1 - Akses API tanpa login  (STRIDE: Spoofing)
+   Tujuan: data tidak boleh bisa diambil tanpa autentikasi.
+   GET /api/orders tanpa token  ->  HTTP 401 {"error":"Silakan masuk terlebih dahulu."}
+   [LULUS] Ditolak 401 Unauthorized.
+----------------------------------------------------------------------
+SERANGAN 2 - Pemeriksaan Security Headers
+   Tujuan: respons API memasang header keamanan.
+   content-security-policy: default-src 'self';base-uri 'self';font-src 'self' https://fonts.gstatic.com;form-action 'self';frame-ancestors 'none';img-src 'self' data: blob:;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;connect-src 'self'
+   x-content-type-options: nosniff
+   referrer-policy: strict-origin-when-cross-origin
+   cross-origin-resource-policy: same-origin
+   cache-control: no-store
+   x-powered-by: (tidak ada - bagus, teknologi server disembunyikan)
+   [LULUS] 5/5 header keamanan aktif & X-Powered-By disembunyikan.
+----------------------------------------------------------------------
+SERANGAN 3 - Memalsukan access token jadi owner  (STRIDE: Spoofing/Elevation)
+   Tujuan: server menolak token yang tanda tangannya tidak cocok.
+   Token ASLI pelanggan -> /finance/dashboard  ->  HTTP 403 (403 = ditolak RBAC)
+   Token PALSU (role=owner) -> /finance/dashboard  ->  HTTP 401 (401 = tanda tangan invalid)
+   [LULUS] Token asli ditolak RBAC (403); token palsu ditolak (401).
+----------------------------------------------------------------------
+SERANGAN 4 - IDOR: pelanggan membuka pesanan milik orang lain  (STRIDE: Information disclosure)
+   Tujuan: pelanggan hanya boleh melihat pesanannya sendiri (ABAC).
+   Pesanan milik Nadia: [23, 17, 4, 1]
+   Nadia buka pesanan #27 (bukan miliknya)  ->  HTTP 403 {"error":"Pesanan ini bukan milik Anda."}
+   [LULUS] Ditolak 403 "bukan milik Anda".
+----------------------------------------------------------------------
+SERANGAN 5 - Pelanggan membuka fitur pemilik  (STRIDE: Elevation of privilege / RBAC)
+   Tujuan: endpoint pemilik/admin menolak pelanggan.
+   Nadia -> /finance/dashboard  ->  HTTP 403
+   Nadia -> /users  ->  HTTP 403
+   Nadia -> /audit-logs  ->  HTTP 403
+   Nadia -> /customers  ->  HTTP 403
+   Nadia coba BUAT akun staf  ->  HTTP 403
+   [LULUS] Semua endpoint pemilik & pembuatan staf ditolak 403.
+----------------------------------------------------------------------
+SERANGAN 6 - Admin bertindak di luar tugasnya  (RBAC + ABAC)
+   Tujuan: admin pembayaran tak boleh ubah produksi; admin produksi tak boleh catat bayar.
+   Siti (pembayaran) -> majukan produksi  ->  HTTP 403 "Butuh tugas \"Produksi\"."
+   Dewi (produksi)  -> catat pembayaran   ->  HTTP 403 "Butuh tugas \"Pembayaran\"."
+   [LULUS] Keduanya ditolak 403 sesuai tugas (ABAC).
+----------------------------------------------------------------------
+SERANGAN 7 - Melanggar aturan bisnis  (ABAC: atribut resource)
+   Tujuan: produksi tak mulai sebelum DP; tahap tak boleh dilompati.
+   Majukan pesanan tanpa DP  ->  HTTP 403 "Pesanan masuk antrean setelah DP diterima."
+   Lompat tahap diproses->diserahkan  ->  HTTP 403 "Tahap berikutnya harus \"finishing\"."
+   [LULUS] Aturan bisnis menolak keduanya (403).
+----------------------------------------------------------------------
+SERANGAN 8 - SQL Injection pada form login  (STRIDE: Tampering)
+   Tujuan: input jahat tidak dijalankan sebagai perintah database.
+   Login identifier="' OR 1=1 --"  ->  HTTP 401 {"error":"Email/WhatsApp atau kata sandi salah."}
+   [LULUS] Ditolak 401, tidak ada bypass.
+----------------------------------------------------------------------
+SERANGAN 9 - Daftar sambil menyisipkan role=owner  (STRIDE: Elevation)
+   Tujuan: server mengabaikan field role yang diselundupkan.
+   Daftar dgn role:owner  ->  HTTP 201, peran hasil = "customer"
+   [LULUS] Akun dibuat sebagai customer, bukan owner.
+----------------------------------------------------------------------
+SERANGAN 10 - Bayar melebihi sisa tagihan  (STRIDE: Tampering)
+   Tujuan: validasi nominal di server.
+   Bayar Rp3.875.000 utk sisa Rp2.875.000  ->  HTTP 422 "Nominal melebihi sisa tagihan (Rp2875000)."
+   [LULUS] Ditolak 422 (nominal melebihi tagihan).
+----------------------------------------------------------------------
+SERANGAN 11 - Verifikasi pencatatan Audit Trail  (STRIDE: Repudiation)
+   Tujuan: percobaan akses yang ditolak tercatat.
+   Entri audit dengan hasil "Ditolak" (ACCESS_DENIED): 44 entri
+   Contoh terbaru: #125 ACCESS_DENIED - Pemilik FMK (owner) - order:advance: Tahap berikutnya harus "finishing".
+   [LULUS] 44 penolakan tercatat di audit trail.
+----------------------------------------------------------------------
+SERANGAN 12 - Integritas Audit Log (hash chain)  (STRIDE: Tampering/Repudiation)
+   Tujuan: log tidak bisa diubah diam-diam.
+   Verifikasi rantai hash  ->  valid=true, total=127 entri
+   [LULUS] Rantai hash UTUH (tidak ada manipulasi).
+----------------------------------------------------------------------
+HASIL: 12 LULUS, 0 GAGAL dari 12 pengujian.
+Catatan: OAuth2/OIDC (login SSO) & enkripsi-at-rest diuji terpisah (lihat laporan).
+----------------------------------------------------------------------
+----------------------------------------------------------------------
+SERANGAN 13 - Enkripsi data pribadi di database  (STRIDE: Information disclosure)
+   Tujuan: walau DB bocor, nomor WA & alamat tidak terbaca.
+   Pelanggan : Komunitas Muslimah Sehati
+   phone_enc : v1:WrfZ745S9NAaBq51:O7e8B_KpyDDBkMGOgmKSeQ:bsMyizjhMNzieGZu...
+   address_enc: v1:0V1VwBwiTwO2T60R:WBTb9-efdyBsTWryjHOTyQ:ypg6pFmepkXta3RMT...
+   -> [LULUS] tersimpan sbg ciphertext AES-256-GCM (v1:...), bukan teks biasa.
+----------------------------------------------------------------------
+SERANGAN 14 - Hashing kata sandi  (STRIDE: Information disclosure)
+   Tujuan: password tidak disimpan sebagai teks.
+   owner@fmk.id : scrypt$32768$8$1$GCevJDplhfOwCIP/U+LugA==$4N2...
+   -> [LULUS] di-hash scrypt + salt, tidak bisa dibaca balik.
+----------------------------------------------------------------------
+SERANGAN 15 - File bukti transfer terenkripsi di disk
+   (belum ada file bukti transfer diunggah - lewati)
+----------------------------------------------------------------------
+----------------------------------------------------------------------
+SERANGAN 16 - Brute force & penguncian akun  (STRIDE: Spoofing / DoS)
+   Tujuan: akun terkunci setelah 5x salah; pesan error selalu sama.
+   Percobaan 1 (sandi salah) -> HTTP 401 "Email/WhatsApp atau kata sandi salah."
+   Percobaan 2 (sandi salah) -> HTTP 401 "Email/WhatsApp atau kata sandi salah."
+   Percobaan 3 (sandi salah) -> HTTP 401 "Email/WhatsApp atau kata sandi salah."
+   Percobaan 4 (sandi salah) -> HTTP 401 "Email/WhatsApp atau kata sandi salah."
+   Percobaan 5 (sandi salah) -> HTTP 401 "Email/WhatsApp atau kata sandi salah."
+   Percobaan 6 (sandi BENAR)   -> HTTP 423 "Akun dikunci sementara karena terlalu banyak percobaan. Coba lagi nanti."
+   Email tidak terdaftar       -> HTTP 401 "Email/WhatsApp atau kata sandi salah."
+   -> [LULUS] akun dikunci 423 walau sandi benar; pesan generik (anti user-enumeration).
+----------------------------------------------------------------------
+SERANGAN 17 - Struktur token OAuth 2.0 (JWT)
+   Tujuan: access token berumur pendek & berisi klaim standar.
+   Klaim token owner: {"role":"owner","iss":"fmk-api","aud":"fmk-web","sub":"1"}
+   Berlaku: 15 menit (iat->exp)
+   -> [LULUS] token kedaluwarsa 15 menit; ada iss/aud/role.
+----------------------------------------------------------------------
+======================================================================
+  RINGKASAN AKHIR
+  17 pengujian Red Team dijalankan. Semua memberi hasil sesuai harapan:
+  aplikasi FMK berhasil MENAHAN seluruh serangan yang diuji.
+  Mencakup 4 elemen UTS: STRIDE, RBAC+ABAC, OAuth2/OIDC, Encryption+Audit.
+======================================================================

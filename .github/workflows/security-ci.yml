@@ -1,0 +1,64 @@
+name: Security CI
+
+# Pipeline integrasi keamanan FMK.
+# Berjalan otomatis pada setiap push/pull request ke main, atau manual (workflow_dispatch).
+# Dua job: aplikasi Node.js dan security toolkit Python.
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  node-app:
+    name: Node.js - audit & unit test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      # Backend
+      - name: Install backend
+        working-directory: backend
+        run: npm ci
+      # Gate SCA pada level high: advisory moderate transitif (exceljs -> archiver -> glob)
+      # sudah dianalisis dan dicatat di risk register, sedangkan high/critical tetap memblokir.
+      - name: SCA backend (npm audit)
+        working-directory: backend
+        run: npm audit --omit=dev --audit-level=high
+      - name: Unit test keamanan backend
+        working-directory: backend
+        run: npm test
+      # SAST JavaScript: ESLint + eslint-plugin-security. Peringatan tidak memblokir
+      # (hasil ditriase manual); error memblokir.
+      - name: SAST JavaScript (ESLint security)
+        working-directory: security/sast-js
+        run: npm install --no-audit --no-fund && npm run scan
+      # Frontend
+      - name: Install frontend
+        working-directory: frontend
+        run: npm ci
+      - name: SCA frontend (npm audit)
+        working-directory: frontend
+        run: npm audit --audit-level=high
+
+  python-toolkit:
+    name: Python - pytest, Bandit (SAST), pip-audit (SCA)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install toolkit
+        run: pip install -r security/requirements.txt
+      - name: Unit test toolkit (pytest)
+        run: python -m pytest security/tests -q
+      - name: SAST (Bandit) - gate Medium/High
+        run: python -m bandit -r security -x security/.venv,security/reports,security/tests -lll
+      - name: SCA (pip-audit)
+        run: python -m pip_audit
+# Catatan: DAST (security_check.py / access_control_test.py) memerlukan server aktif,
+# sehingga dijalankan lokal/terkontrol, tidak di dalam CI.

@@ -1,0 +1,10 @@
+﻿Security CI (reproduksi lokal) - 2026-12-05 21:40:54
+node    | npm ci (backend)             | LULUS  |  28.7 dtk | added 348 packages in 27s
+node    | npm audit --omit=dev (be)    | GAGAL  |   4.0 dtk | 6 moderate severity vulnerabilities
+node    | npm test (backend)           | LULUS  |  15.3 dtk | # pass 32 / # fail 0
+node    | npm ci (frontend)            | LULUS  |   5.9 dtk | added 70 packages in 5s
+node    | npm audit (frontend)         | LULUS  |   3.1 dtk | found 0 vulnerabilities
+python  | pip install -r requirements  | LULUS  |   1.4 dtk | 
+python  | pytest security/tests        | LULUS  |   0.8 dtk | 14 passed in 0.24s
+python  | bandit (gate Medium/High)    | LULUS  |   0.6 dtk | 
+python  | pip-audit -r requirements    | LULUS  |  39.8 dtk | python.exe : No known vulnerabilities found /     + CategoryInfo          : NotSpecified: (No known vulnerabilities found:String) [], RemoteException
