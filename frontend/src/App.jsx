@@ -7,6 +7,8 @@ import Landing from './pages/public/Landing.jsx';
 import Login from './pages/public/Login.jsx';
 import Register from './pages/public/Register.jsx';
 import AuthCallback from './pages/public/AuthCallback.jsx';
+import About from './pages/public/About.jsx';
+import Gallery from './pages/public/Gallery.jsx';
 import Dashboard from './pages/owner/Dashboard.jsx';
 import Finance from './pages/owner/Finance.jsx';
 import Users from './pages/owner/Users.jsx';
@@ -55,6 +57,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
+      <Route path="/tentang" element={<About />} />
+      <Route path="/galeri" element={<Gallery />} />
       <Route path="/masuk" element={<Login />} />
       <Route path="/daftar" element={<Register />} />
       <Route path="/auth/callback" element={<AuthCallback />} />

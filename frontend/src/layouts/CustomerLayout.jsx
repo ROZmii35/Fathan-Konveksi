@@ -1,39 +1,42 @@
 import { NavLink, Outlet, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
-import { Avatar } from '../ui.jsx';
+import { Avatar, Icon } from '../ui.jsx';
+import { Logo } from '../components.jsx';
+import { RouteFade } from '../motion.jsx';
 
 export function TopBrand() {
-  return (
-    <Link to="/" className="top-brand">
-      <span className="brand-mark dark">FMK</span>
-      <span className="brand-sub dark">Fathan Mubina Konveksi</span>
-    </Link>
-  );
+  return <Link to="/" className="top-brand" aria-label="Beranda FMK"><Logo /></Link>;
 }
 
 export default function CustomerLayout() {
   const { user, logout } = useAuth();
   const nav = useNavigate();
-  const link = (to, label, end) => <NavLink to={to} end={end} className={({ isActive }) => `top-link ${isActive ? 'active' : ''}`}>{label}</NavLink>;
+  const link = (to, icon, label, end) => (
+    <NavLink to={to} end={end} className={({ isActive }) => `top-link ${isActive ? 'active' : ''}`}>
+      <Icon name={icon} size={17} /> <span>{label}</span>
+    </NavLink>
+  );
   return (
     <div className="customer-shell">
       <header className="topbar">
         <div className="container topbar-inner">
           <TopBrand />
           <nav className="top-nav" aria-label="Menu pelanggan">
-            {link('/akun', 'Pesanan saya', true)}
-            {link('/akun/ajukan', 'Ajukan pesanan')}
-            {link('/akun/tagihan', 'Tagihan')}
-            {link('/akun/profil', 'Profil')}
+            {link('/akun', 'bag', 'Pesanan saya', true)}
+            {link('/akun/ajukan', 'plus', 'Ajukan pesanan')}
+            {link('/akun/tagihan', 'receipt', 'Tagihan')}
+            {link('/akun/profil', 'user', 'Profil')}
           </nav>
           <div className="top-user">
-            <Avatar name={user.name} tone="yellow" size={32} />
+            <Avatar name={user.name} tone="yellow" size={34} />
             <span className="hide-sm">{user.name}</span>
-            <button className="link-btn" onClick={async () => { await logout(); nav('/'); }}>Keluar</button>
+            <button className="icon-btn" title="Keluar" aria-label="Keluar" onClick={async () => { await logout(); nav('/'); }}>
+              <Icon name="logout" />
+            </button>
           </div>
         </div>
       </header>
-      <main className="container customer-main"><Outlet /></main>
+      <main className="container customer-main"><RouteFade className="page-anim-wrap"><div className="page-anim"><Outlet /></div></RouteFade></main>
     </div>
   );
 }
