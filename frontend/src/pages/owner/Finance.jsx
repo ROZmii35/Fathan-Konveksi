@@ -16,11 +16,13 @@ function lastMonths(n = 12) {
 
 function TransactionModal({ onClose, onSaved }) {
   const cats = useLoad('/finance/expense-categories');
-  const [f, setF] = useState({ direction: 'keluar', amount: '', date: todayISO(), description: '', category_id: '', source: 'whatsapp' });
+  const [f, setF] = useState({ direction: 'keluar', amount: '', date: todayISO(), description: '', category_id: '', source: 'whatsapp', pay_code: '' });
+  const setup = useLoad('/finance/books/setup');
   const { busy, error, run } = useAction();
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const save = () => run(async () => {
     const body = { direction: f.direction, amount: Number(String(f.amount).replace(/\D/g, '')), date: f.date, description: f.description };
+    if (f.pay_code) body.pay_code = f.pay_code;
     if (f.direction === 'keluar') body.category_id = Number(f.category_id);
     else body.source = f.source;
     await api('/finance/transactions', { method: 'POST', body });
@@ -44,15 +46,21 @@ function TransactionModal({ onClose, onSaved }) {
         ) : (
           <Field label="Sumber penjualan">
             <select className="input" value={f.source} onChange={set('source')}>
-              <option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="langsung">Langsung di workshop</option><option value="lainnya">Lainnya</option>
+              <option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="langsung">Langsung di workshop</option><option value="lainnya">Lainnya</option><option value="modal">Setoran modal pemilik</option>
             </select>
           </Field>
         )}
         <Field label="Tanggal"><input type="date" className="input" max={todayISO()} value={f.date} onChange={set('date')} /></Field>
         <Field label="Nominal" className="full"><div className="input-prefix">Rp<input className="input" inputMode="numeric" value={f.amount} onChange={set('amount')} placeholder="0" /></div></Field>
+        <Field label={f.direction === 'keluar' ? 'Dibayar dari' : 'Diterima di'} className="full">
+          <select className="input" value={f.pay_code} onChange={set('pay_code')}>
+            <option value="">Akun bawaan (diatur di Setup)</option>
+            {(setup.data?.accounts || []).filter((a) => a.category === 'Kas & Bank').map((a) => <option key={a.code} value={a.code}>{a.name}</option>)}
+          </select>
+        </Field>
         <Field label="Keterangan" className="full"><input className="input" value={f.description} onChange={set('description')} placeholder={f.direction === 'keluar' ? 'Contoh: Upah jahit minggu kedua' : 'Contoh: 20 pcs bergo lewat WhatsApp'} /></Field>
       </div>
-      <p className="small muted">Pembayaran pesanan dari pelanggan tercatat otomatis dari menu pesanan, tidak perlu dicatat di sini.</p>
+      <p className="small muted">Pembayaran pesanan dari pelanggan tercatat otomatis dari menu pesanan, tidak perlu dicatat di sini. Gaji karyawan, aset, dan pembelian stok dicatat di halamannya masing-masing.</p>
     </Modal>
   );
 }
@@ -87,8 +95,8 @@ export default function Finance() {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1 className="display">Keuangan dan laporan</h1>
-          <p>Buku kas {monthLabel(month)}. Setiap pembayaran pelanggan terhubung ke nomor pesanannya.</p>
+          <h1 className="display">Buku kas</h1>
+          <p>{monthLabel(month)}. Setiap pembayaran pelanggan terhubung ke nomor pesanannya.</p>
         </div>
         <div className="row wrap">
           <select className="input" style={{ width: 170 }} value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Bulan buku kas">
@@ -134,7 +142,7 @@ export default function Finance() {
                       <td className="num ok-text"><strong>{r.masuk ? rp(r.masuk) : ''}</strong></td>
                       <td className="num warn-text"><strong>{r.keluar ? rp(r.keluar) : ''}</strong></td>
                       <td className="num">{rp(r.balance)}</td>
-                      <td>{r.kind !== 'payment' && <button className="icon-btn" title="Hapus" aria-label="Hapus transaksi" onClick={() => remove(r)}><Icon name="trash" size={16} /></button>}</td>
+                      <td>{['income', 'expense'].includes(r.kind) && <button className="icon-btn" title="Hapus" aria-label="Hapus transaksi" onClick={() => remove(r)}><Icon name="trash" size={16} /></button>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -152,7 +160,7 @@ export default function Finance() {
                   {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
                 </select>
               </div>
-              <p className="small muted">Dihitung dari pesanan yang selesai di bulan itu, bukan dari uang yang masuk.</p>
+              <p className="small muted"><Link to="/kelola/laba-rugi">Buka laporan lengkap</Link>. Dihitung dari pesanan yang selesai di bulan itu, bukan dari uang yang masuk.</p>
               {pl.data && (
                 <>
                   {pl.data.revenue.map((r) => <div key={r.label} className="list-row"><span>{r.label}</span><strong className="money">{rp(r.amount)}</strong></div>)}

@@ -14,6 +14,7 @@ Website e-commerce + pembukuan keuangan untuk UMKM konveksi hijab **Fathan Mubin
 | Pengelolaan toko | Admin / Pemilik | Papan produksi (kanban 5 tahap), catat pesanan, penawaran, verifikasi pembayaran, stok bahan + mutasi + pemakaian per pesanan, data pelanggan + catatan interaksi, katalog produk |
 | Pembukuan | Pemilik | Pemasukan otomatis saat pesanan **selesai**, pemasukan manual (WA/IG/langsung), pengeluaran per kategori, buku kas dengan saldo berjalan |
 | Laporan | Pemilik | Ringkasan usaha + grafik arus kas 6 bulan, laba rugi bulanan, rekap harian, ekspor **PDF & Excel** |
+| Pembukuan lengkap (sesuai Excel mitra) | Pemilik | Dashboard keuangan, Laba Rugi (bulanan, YTD, 12 bulan, per pesanan), Neraca, Arus Kas, Buku Besar, Jurnal Umum, Piutang, Hutang, Persediaan (FIFO), Gaji, Slip Gaji, Aset & Depresiasi, Pendapatan, Data Klien, Invoice, Setup |
 | Keamanan | Pemilik | Pengguna & hak akses (tugas admin = ABAC), audit trail + verifikasi integritas |
 
 ## Menjalankan di lokal
@@ -56,7 +57,7 @@ Reset data: `npm run seed -- --reset` (menghapus semua data).
 
 ```powershell
 cd backend
-npm test             # 32 test: auth, RBAC, ABAC/IDOR, enkripsi, audit, header, alur bisnis
+npm test             # 40 test: pembukuan, auth, RBAC, ABAC/IDOR, enkripsi, audit, header, alur bisnis
 npm audit            # SCA
 ```
 
@@ -69,13 +70,22 @@ npm audit            # SCA
 
 > Catatan: mode PostgreSQL disiapkan lewat Knex tetapi belum diuji terhadap Supabase sungguhan; jalankan `npm run migrate` dan `npm test` terhadap database staging terlebih dahulu.
 
+## Pembukuan owner
+
+Semua halaman ada di `frontend/src/pages/books/`, API di `/api/finance/books/*` (khusus peran owner).
+
+- **Satu sumber angka:** `backend/src/services/ledger.js` menyusun jurnal dari data yang sudah ada (pembayaran, pesanan selesai, buku kas, pembelian, gaji, aset) setiap kali laporan dibuka. Yang disimpan sebagai jurnal hanya jurnal manual. Laporan disusun di `services/books.js`.
+- **Pesanan:** uang masuk sebelum pesanan selesai dicatat sebagai *Pendapatan Diterima Di Muka*. Saat status menjadi Selesai, nilainya diakui sebagai pendapatan dan sisa tagihannya menjadi piutang.
+- **Persediaan:** pembelian yang dicatat di halaman Persediaan jangan dicatat lagi sebagai pengeluaran bahan baku di Buku kas.
+- **Database lama:** tabel baru dibuat otomatis saat server dijalankan atau lewat `npm run migrate`; data lama tidak dihapus.
+
 ## Struktur
 
 ```
 backend/
   src/security/   crypto.js (scrypt, AES-GCM, blind index) · tokens.js (OAuth2 token) · oidc.js · access.js (RBAC+ABAC) · audit.js
   src/routes/     auth, catalog, orders, stock, customers, finance, users
-  src/services/   orders, finance (buku kas, laba rugi), reports (PDF/Excel)
+  src/services/   orders, finance (buku kas), ledger (jurnal), books (laporan), books-xlsx, reports (PDF/Excel)
   src/db/         knex.js, migrations/ (skema sesuai ERD)
   dev-idp/        IdP OpenID Connect demo
   tests/          security.test.js, flow.test.js

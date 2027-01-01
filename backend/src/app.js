@@ -13,6 +13,7 @@ import orderRoutes from './routes/orders.js';
 import stockRoutes from './routes/stock.js';
 import customerRoutes from './routes/customers.js';
 import financeRoutes from './routes/finance.js';
+import booksRoutes from './routes/books.js';
 import userRoutes from './routes/users.js';
 
 export function createApp() {
@@ -70,7 +71,7 @@ export function createApp() {
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
   app.use('/api/auth', authRoutes);
   app.use('/api/public', publicRouter);
-  app.use('/api', authenticate, catalogRoutes, orderRoutes, stockRoutes, customerRoutes, financeRoutes, userRoutes);
+  app.use('/api', authenticate, catalogRoutes, orderRoutes, stockRoutes, customerRoutes, financeRoutes, booksRoutes, userRoutes);
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Endpoint tidak ditemukan.')));
 
   // Frontend hasil build (produksi): satu origin untuk web + API.
