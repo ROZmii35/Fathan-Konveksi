@@ -32,11 +32,25 @@ export default function StaffLayout() {
         <nav className="nav" aria-label="Menu utama">
           {owner && (
             <>
-              {item('/kelola', 'grid', 'Ringkasan usaha', true)}
-              {item('/kelola/keuangan', 'wallet', 'Keuangan dan laporan')}
-              {item('/kelola/pengguna', 'shield', 'Pengguna dan hak akses')}
-              {item('/kelola/audit', 'log', 'Audit trail')}
+              {item('/kelola', 'grid', 'Dashboard', true)}
+              {item('/kelola/laba-rugi', 'trend', 'Laba Rugi')}
+              {item('/kelola/neraca', 'scale', 'Neraca')}
+              {item('/kelola/arus-kas', 'flow', 'Arus Kas')}
+              {item('/kelola/buku-besar', 'book', 'Buku Besar')}
+              {item('/kelola/jurnal', 'log', 'Jurnal Umum')}
+              {item('/kelola/piutang', 'download', 'Piutang')}
+              {item('/kelola/hutang', 'upload', 'Hutang')}
+              {item('/kelola/persediaan', 'box', 'Persediaan')}
+              {item('/kelola/gaji', 'users', 'Gaji Karyawan')}
+              {item('/kelola/slip-gaji', 'file', 'Slip Gaji')}
+              {item('/kelola/aset', 'layers', 'Aset & Depresiasi')}
+              {item('/kelola/pendapatan', 'wallet', 'Pendapatan')}
+              {item('/kelola/klien', 'users', 'Data Klien')}
+              {item('/kelola/invoice', 'file', 'Invoice')}
+              {item('/kelola/setup', 'key', 'Setup')}
               <div className="nav-group">Operasional</div>
+              {item('/kelola/operasional', 'bell', 'Ringkasan operasional')}
+              {item('/kelola/keuangan', 'wallet', 'Buku kas')}
             </>
           )}
           {can('orders:read') && item('/kelola/produksi', 'scissors', owner ? 'Pesanan dan produksi' : 'Papan produksi')}
@@ -44,6 +58,13 @@ export default function StaffLayout() {
           {can('stock:read') && item('/kelola/stok', 'layers', 'Stok bahan')}
           {can('customers:read') && item('/kelola/pelanggan', 'users', 'Pelanggan')}
           {item('/kelola/produk', 'tag', 'Katalog produk')}
+          {owner && (
+            <>
+              <div className="nav-group">Sistem</div>
+              {item('/kelola/pengguna', 'shield', 'Pengguna dan hak akses')}
+              {item('/kelola/audit', 'log', 'Audit trail')}
+            </>
+          )}
         </nav>
         <div className="sidebar-user">
           <Avatar name={user.name} tone="yellow" />

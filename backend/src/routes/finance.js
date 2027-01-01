@@ -5,6 +5,7 @@ import { parse, paramId, id, money, isoDate, text, reqText, HttpError } from '..
 import { requireRole, enforce } from '../security/access.js';
 import { audit } from '../security/audit.js';
 import { cashbook, profitLoss, dailyRecap, dashboard, currentMonth } from '../services/finance.js';
+import { cashAccount } from '../services/ledger.js';
 import { financePdf, financeXlsx } from '../services/reports.js';
 
 const router = Router();
@@ -30,11 +31,11 @@ router.post('/finance/expense-categories', async (req, res) => {
 const TxIn = z.discriminatedUnion('direction', [
   z.object({
     direction: z.literal('keluar'), amount: money, date: isoDate.optional(), description: reqText(255, 'Isi keterangan.'),
-    category_id: id, order_id: id.optional().nullable(),
+    category_id: id, order_id: id.optional().nullable(), pay_code: text(20).optional(),
   }),
   z.object({
     direction: z.literal('masuk'), amount: money, date: isoDate.optional(), description: reqText(255, 'Isi keterangan.'),
-    source: z.enum(['whatsapp', 'instagram', 'langsung', 'lainnya']),
+    source: z.enum(['whatsapp', 'instagram', 'langsung', 'lainnya', 'modal']), pay_code: text(20).optional(),
   }),
 ]);
 
@@ -42,19 +43,20 @@ router.post('/finance/transactions', async (req, res) => {
   const b = parse(TxIn, req.body);
   const date = b.date || today();
   if (date > today()) throw new HttpError(422, 'Tanggal tidak boleh di masa depan.');
+  if (b.pay_code) await cashAccount(b.pay_code);
   let newId;
   if (b.direction === 'keluar') {
     if (!(await db('expense_categories').where({ id: b.category_id }).first())) throw new HttpError(404, 'Kategori tidak ditemukan.');
     if (b.order_id && !(await db('orders').where({ id: b.order_id }).first())) throw new HttpError(404, 'Pesanan tidak ditemukan.');
     const [r] = await db('expenses').insert({
       category_id: b.category_id, amount: b.amount, expense_date: date, description: b.description, order_id: b.order_id || null,
-      user_id: req.user.id, created_at: now(),
+      user_id: req.user.id, pay_code: b.pay_code || null, created_at: now(),
     }).returning('id');
     newId = r.id ?? r;
     audit(req, 'EXPENSE_CREATE', { description: `${b.description} Rp${b.amount}`, entity: 'expense', entityId: newId });
   } else {
     const [r] = await db('incomes').insert({
-      source: b.source, amount: b.amount, income_date: date, description: b.description, user_id: req.user.id, created_at: now(),
+      source: b.source, amount: b.amount, income_date: date, description: b.description, user_id: req.user.id, pay_code: b.pay_code || null, created_at: now(),
     }).returning('id');
     newId = r.id ?? r;
     audit(req, 'INCOME_CREATE', { description: `${b.description} Rp${b.amount} (${b.source})`, entity: 'income', entityId: newId });

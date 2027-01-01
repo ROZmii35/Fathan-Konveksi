@@ -1,4 +1,5 @@
 import { db, today } from '../db/knex.js';
+import { loadLedger } from './ledger.js';
 import { hydrateOrders, BILLABLE, ACTIVE } from './orders.js';
 
 export function monthRange(ym) {
@@ -10,9 +11,21 @@ export function monthRange(ym) {
 
 export const currentMonth = () => today().slice(0, 7);
 
-const SOURCE_LABEL = { whatsapp: 'Penjualan WhatsApp', instagram: 'Penjualan Instagram', langsung: 'Penjualan langsung', lainnya: 'Pemasukan lain', pesanan: 'Pesanan selesai' };
+const SOURCE_LABEL = { whatsapp: 'Penjualan WhatsApp', instagram: 'Penjualan Instagram', langsung: 'Penjualan langsung', lainnya: 'Pemasukan lain', modal: 'Setoran modal', pesanan: 'Pesanan selesai' };
 
-async function entries(from, to) {
+// Kas dari modul pembukuan (gaji, aset, pembelian/penjualan barang, piutang/hutang, jurnal manual).
+function bookEntries(L, from, to) {
+  const out = {};
+  for (const l of L.lines) {
+    if (l.category !== 'Kas & Bank' || ['Pembayaran pesanan', 'Buku kas'].includes(l.source) || (from && l.date < from) || (to && l.date > to)) continue;
+    const e = (out[l.key] ??= { key: l.key, kind: 'book', id: l.key, date: l.date, description: l.description, category: l.source, order_number: null, net: 0, created_at: '' });
+    e.net += l.debit - l.credit;
+  }
+  return Object.values(out).filter((e) => e.net).map(({ net, ...e }) => ({ ...e, masuk: Math.max(net, 0), keluar: Math.max(-net, 0) }));
+}
+
+async function entries(from, to, ledger) {
+  const L = ledger || await loadLedger();
   const inRange = (q, col) => {
     if (from) q.where(col, '>=', from);
     if (to) q.where(col, '<=', to);
@@ -42,6 +55,7 @@ async function entries(from, to) {
       key: `e${e.id}`, kind: 'expense', id: e.id, date: e.expense_date, description: e.description || e.category,
       category: e.category, category_id: e.category_id, order_number: e.order_number, order_id: e.order_id, masuk: 0, keluar: Number(e.amount), created_at: e.created_at,
     })),
+    ...bookEntries(L, from, to),
   ];
 }
 
@@ -51,11 +65,12 @@ const prevDay = (d) => {
   return x.toISOString().slice(0, 10);
 };
 
-export async function cashbook(ym) {
+export async function cashbook(ym, ledger) {
+  const L = ledger || await loadLedger();
   const { start, end } = monthRange(ym);
-  const before = await entries(null, prevDay(start));
+  const before = await entries(null, prevDay(start), L);
   const opening = before.reduce((s, e) => s + e.masuk - e.keluar, 0);
-  const rows = (await entries(start, end)).sort((a, b) => (a.date === b.date ? a.created_at.localeCompare(b.created_at) : a.date.localeCompare(b.date)));
+  const rows = (await entries(start, end, L)).sort((a, b) => (a.date === b.date ? a.created_at.localeCompare(b.created_at) : a.date.localeCompare(b.date)));
   let bal = opening;
   for (const r of rows) {
     bal += r.masuk - r.keluar;
@@ -73,23 +88,21 @@ export async function cashbook(ym) {
   };
 }
 
-// Laba rugi (basis akrual sederhana): pendapatan dari pesanan yang SELESAI di bulan itu + penjualan manual,
-// dikurangi pengeluaran bulan itu per kategori.
+// Laba rugi bulanan (basis akrual) dari jurnal, sehingga sama persis dengan halaman Laba Rugi.
 export async function profitLoss(ym) {
   const { start, end } = monthRange(ym);
-  const incs = await db('incomes').whereBetween('income_date', [start, end]);
-  const exps = await db('expenses').join('expense_categories', 'expense_categories.id', 'expenses.category_id')
-    .whereBetween('expense_date', [start, end]).select('expense_categories.name as category', 'expenses.amount');
-  const fromOrders = incs.filter((i) => i.source === 'pesanan');
-  const revenue = [
-    { label: `Pendapatan dari ${fromOrders.length} pesanan selesai`, amount: fromOrders.reduce((s, i) => s + Number(i.amount), 0) },
-  ];
-  for (const src of ['whatsapp', 'instagram', 'langsung', 'lainnya']) {
-    const a = incs.filter((i) => i.source === src).reduce((s, i) => s + Number(i.amount), 0);
-    if (a) revenue.push({ label: SOURCE_LABEL[src], amount: a });
-  }
+  const lines = (await loadLedger()).lines.filter((l) => l.date >= start && l.date <= end);
+  const income = lines.filter((l) => ['Pendapatan', 'Pendapatan Lainnya'].includes(l.category));
+  const orders = income.filter((l) => l.source === 'Pesanan selesai');
+  const revenue = [{ label: `Pendapatan dari ${new Set(orders.map((l) => l.key)).size} pesanan selesai`, amount: orders.reduce((s, l) => s + l.credit - l.debit, 0) }];
+  const other = {};
+  for (const l of income.filter((x) => x.source !== 'Pesanan selesai')) other[l.name] = (other[l.name] || 0) + l.credit - l.debit;
+  for (const [label, amount] of Object.entries(other)) if (amount) revenue.push({ label, amount });
   const costs = {};
-  for (const e of exps) costs[e.category] = (costs[e.category] || 0) + Number(e.amount);
+  for (const l of lines.filter((x) => ['Beban Pokok Pendapatan', 'Beban Operasional', 'Beban Lainnya'].includes(x.category))) {
+    const k = l.expense_category || (l.stock_cost ? 'Harga pokok persediaan' : l.name);
+    costs[k] = (costs[k] || 0) + l.debit - l.credit;
+  }
   const totalRevenue = revenue.reduce((s, r) => s + r.amount, 0);
   const totalCost = Object.values(costs).reduce((s, v) => s + v, 0);
   const net = totalRevenue - totalCost;
@@ -115,7 +128,8 @@ export async function dailyRecap(ym) {
 
 export async function dashboard() {
   const ym = currentMonth();
-  const book = await cashbook(ym);
+  const L = await loadLedger();
+  const book = await cashbook(ym, L);
   const months = [];
   const d = new Date(`${ym}-01T00:00:00Z`);
   for (let i = 5; i >= 0; i--) {
@@ -125,7 +139,7 @@ export async function dashboard() {
   const flow = [];
   for (const m of months) {
     const { start, end } = monthRange(m);
-    const e = await entries(start, end);
+    const e = await entries(start, end, L);
     flow.push({ month: m, masuk: e.reduce((s, r) => s + r.masuk, 0), keluar: e.reduce((s, r) => s + r.keluar, 0) });
   }
   const orders = await hydrateOrders(await db('orders').whereIn('status', [...BILLABLE, 'pengajuan', 'penawaran']));

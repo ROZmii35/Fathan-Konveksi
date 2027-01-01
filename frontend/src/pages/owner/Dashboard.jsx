@@ -43,7 +43,7 @@ export default function Dashboard() {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1 className="display">Ringkasan usaha</h1>
+          <h1 className="display">Ringkasan operasional</h1>
           <p>{dateDay(todayISO())}</p>
         </div>
         <div className="row">

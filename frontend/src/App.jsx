@@ -7,7 +7,20 @@ import Landing from './pages/public/Landing.jsx';
 import Login from './pages/public/Login.jsx';
 import Register from './pages/public/Register.jsx';
 import AuthCallback from './pages/public/AuthCallback.jsx';
-import Dashboard from './pages/owner/Dashboard.jsx';
+import Operations from './pages/owner/Dashboard.jsx';
+import MainDashboard from './pages/books/MainDashboard.jsx';
+import Report from './pages/books/Reports.jsx';
+import GeneralLedger from './pages/books/GeneralLedger.jsx';
+import Journal from './pages/books/Journal.jsx';
+import Debts from './pages/books/Debts.jsx';
+import Inventory from './pages/books/Inventory.jsx';
+import Payroll from './pages/books/Payroll.jsx';
+import Payslip from './pages/books/Payslip.jsx';
+import Assets from './pages/books/Assets.jsx';
+import Revenue from './pages/books/Revenue.jsx';
+import Clients from './pages/books/Clients.jsx';
+import Invoice from './pages/books/Invoice.jsx';
+import Setup from './pages/books/Setup.jsx';
 import Finance from './pages/owner/Finance.jsx';
 import Users from './pages/owner/Users.jsx';
 import AuditLog from './pages/owner/AuditLog.jsx';
@@ -44,12 +57,19 @@ function NoAccess() {
 
 function StaffHome() {
   const { user, can } = useAuth();
-  if (user.role === 'owner') return <Dashboard />;
+  if (user.role === 'owner') return <MainDashboard />;
   if (can('orders:read')) return <Navigate to="/kelola/produksi" replace />;
   if (can('stock:read')) return <Navigate to="/kelola/stok" replace />;
   if (can('customers:read')) return <Navigate to="/kelola/pelanggan" replace />;
   return <NoAccess />;
 }
+
+// Halaman pembukuan sesuai menu di file Excel mitra. Semuanya hanya untuk pemilik.
+const BOOK_PAGES = {
+  'laba-rugi': <Report key="lr" kind="laba-rugi" />, neraca: <Report key="nc" kind="neraca" />, 'arus-kas': <Report key="ak" kind="arus-kas" />, 'buku-besar': <GeneralLedger />, jurnal: <Journal />,
+  piutang: <Debts key="pu" kind="piutang" />, hutang: <Debts key="hu" kind="hutang" />, persediaan: <Inventory />, gaji: <Payroll />, 'slip-gaji': <Payslip />, aset: <Assets />, pendapatan: <Revenue />,
+  klien: <Clients />, invoice: <Invoice />, setup: <Setup />, operasional: <Operations />,
+};
 
 export default function App() {
   return (
@@ -61,6 +81,7 @@ export default function App() {
 
       <Route path="/kelola" element={<Guard roles={['owner', 'admin']}><StaffLayout /></Guard>}>
         <Route index element={<StaffHome />} />
+        {Object.entries(BOOK_PAGES).map(([path, page]) => <Route key={path} path={path} element={<Guard roles={['owner']}>{page}</Guard>} />)}
         <Route path="keuangan" element={<Guard roles={['owner']}><Finance /></Guard>} />
         <Route path="pengguna" element={<Guard roles={['owner']}><Users /></Guard>} />
         <Route path="audit" element={<Guard roles={['owner']}><AuditLog /></Guard>} />

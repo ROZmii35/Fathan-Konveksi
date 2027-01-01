@@ -205,9 +205,61 @@ export async function seedDemo() {
       await db('expenses').insert({ category_id, amount, expense_date: d(day), description, user_id: U.owner, created_at: ts(day, 15) });
     }
   }
-  await db('incomes').insert({ source: 'lainnya', amount: 35000000, income_date: d(-185), description: 'Saldo kas awal (modal usaha)', user_id: U.owner, created_at: ts(-185, 8) });
+  await db('incomes').insert({ source: 'modal', amount: 35000000, income_date: d(-185), description: 'Saldo kas awal (modal usaha)', user_id: U.owner, created_at: ts(-185, 8) });
   await db('incomes').insert({ source: 'whatsapp', amount: 1250000, income_date: d(-9), description: 'Penjualan stok bergo lewat WhatsApp', user_id: U.owner, created_at: ts(-9, 17) });
   await db('incomes').insert({ source: 'langsung', amount: 780000, income_date: d(-3), description: 'Penjualan langsung di workshop', user_id: U.owner, created_at: ts(-3, 17) });
+
+  // ---------- Pembukuan (karyawan, gaji, persediaan berharga, aset, piutang & hutang) ----------
+  const cities = { sehati: ['Bandung', '40257'], fikri: ['Kab. Bandung', '40376'], bina: ['Kab. Bandung', '40382'], butik: ['Kab. Bandung', '40381'], nurulhuda: ['Kab. Bandung', '40376'], amanah: ['Sumedang', '45363'],
+    alikhlas: ['Kab. Bandung', '40394'], pelangi: ['Kab. Bandung', '40394'], darulilmi: ['Garut', '44151'], attaqwa: ['Kab. Bandung', '40376'] };
+  for (const [k, [city, postal_code]] of Object.entries(cities)) await db('customers').where({ id: C[k] }).update({ city, postal_code, payment_pref: 'Transfer', bank_name: 'BCA' });
+
+  const E = {};
+  for (const [k, name, nik, position] of [['jahit', 'Karyawan 1', '12001', 'Penjahit'], ['potong', 'Karyawan 2', '12002', 'Tukang potong'], ['kemas', 'Karyawan 3', '12003', 'Finishing']]) {
+    E[k] = await ins('employees', { name, nik, position, created_at: ts(-120) });
+  }
+  for (const day of [-62, -32, -2]) {
+    for (const [k, base, overtime, bonus] of [['jahit', 1400000, 150000, 0], ['potong', 1200000, 100000, 0], ['kemas', 1000000, 0, 50000]]) {
+      await db('payrolls').insert({ employee_id: E[k], pay_date: d(day), base, overtime, bonus, bpjs: 40000, pay_code: '1-10004', user_id: U.owner, created_at: ts(day, 16) });
+    }
+  }
+
+  // Pembelian menambah stok; sebagian dipakai/dijual sehingga nilai persediaan dan harga pokok ikut terisi.
+  const buy = async (mat, vendor, quantity, unit_price, day, extra = {}) => {
+    const { debt, damaged = 0, ...cols } = extra;
+    const net = quantity * unit_price + (cols.shipping || 0) - (cols.discount || 0);
+    const debt_id = debt ? await ins('debts', { kind: 'hutang', number: debt, debt_date: d(day), account_code: '2-20100', party: vendor, description: 'Pembelian bahan', due_date: d(day + 30), principal: net, created_at: ts(day) }) : null;
+    const id = await ins('stock_purchases', { purchase_date: d(day), vendor, material_id: M[mat], quantity, unit_price, pay_code: debt ? null : '1-10004', debt_id, user_id: U.owner, created_at: ts(day), ...cols });
+    const base = { material_id: M[mat], purchase_id: id, move_date: d(day), user_id: U.owner, created_at: ts(day) };
+    await db('inventory_movements').insert({ ...base, movement_type: 'masuk', quantity, note: `Pembelian dari ${vendor}` });
+    if (damaged) await db('inventory_movements').insert({ ...base, movement_type: 'keluar', quantity: damaged, is_damage: true, note: 'Rusak/cacat saat diterima' });
+    await db('raw_materials').where({ id: M[mat] }).increment('stock', quantity - damaged);
+  };
+  const yr = (day) => d(day).slice(0, 4);
+  await buy('jersey-mocca', 'Pemasok Kain A', 30, 85000, -40, { shipping: 50000 });
+  await buy('kancing', 'Pemasok Aksesori B', 1000, 350, -19, { damaged: 40 });
+  await buy('wolfis-hitam', 'Pemasok Kain A', 60, 24000, -7, { debt: `HU/001/${yr(-7)}`, discount: 40000 });
+  const sell = async (mat, order_no, customer_name, quantity, unit_cost, margin_pct, day) => {
+    const unit_price = Math.ceil(unit_cost / (1 - margin_pct / 100) / 1000) * 1000;
+    const id = await ins('goods_sales', { sale_date: d(day), activity: 'Penjualan', order_no, material_id: M[mat], customer_name, quantity, unit_cost, margin_pct, unit_price, pay_code: '1-10001', user_id: U.owner, created_at: ts(day) });
+    await db('inventory_movements').insert({ material_id: M[mat], movement_type: 'keluar', quantity, sale_id: id, move_date: d(day), user_id: U.owner, note: `Penjualan ${order_no}`, created_at: ts(day) });
+    await db('raw_materials').where({ id: M[mat] }).decrement('stock', quantity);
+  };
+  await sell('jersey-mocca', `BRG/${yr(-5)}/001`, "Butik Hana Syar'i", 45, 87000, 30, -5);
+
+  await db('fixed_assets').insert([
+    { code: 'AS001', name: 'Mesin jahit high speed', account_code: '1-10704', purchase_date: d(-150), amount: 6000000, life_years: 5, residual: 600000, contra_code: '3-30999', user_id: U.owner, created_at: ts(-150) },
+    { code: 'AS002', name: 'Mesin obras', account_code: '1-10704', purchase_date: d(-70), amount: 3600000, life_years: 5, residual: 0, contra_code: '1-10004', user_id: U.owner, created_at: ts(-70) },
+    { code: 'AS003', name: 'Meja potong', account_code: '1-10705', purchase_date: d(-150), amount: 1800000, life_years: 5, residual: 0, contra_code: '3-30999', user_id: U.owner, created_at: ts(-150) },
+  ]);
+  const loan = await ins('debts', { kind: 'hutang', number: `HU/00${yr(-100) === yr(-7) ? 2 : 1}/${yr(-100)}`, debt_date: d(-100), account_code: '2-20400', party: 'Bank (contoh)', description: 'Modal usaha', due_date: d(265), principal: 10000000, interest_pct: 6, contra_code: '1-10004', created_at: ts(-100) });
+  await ins('debts', { kind: 'piutang', number: `PU/001/${yr(-20)}`, debt_date: d(-20), account_code: '1-10301', party: 'Karyawan 1', description: 'Kasbon', due_date: d(10), principal: 500000, contra_code: '1-10001', created_at: ts(-20) });
+  for (const day of [-70, -40, -10]) {
+    const j = await ins('journal_entries', { entry_date: d(day), description: 'Angsuran pinjaman bank', user_id: U.owner, created_at: ts(day) });
+    await db('journal_lines').insert([{ entry_id: j, account_code: '2-20400', debit: 900000, credit: 0, debt_id: loan }, { entry_id: j, account_code: '1-10004', debit: 0, credit: 900000 }]);
+  }
+  const tarik = await ins('journal_entries', { entry_date: d(-60), description: 'Tarik tunai untuk kas harian', user_id: U.owner, created_at: ts(-60) });
+  await db('journal_lines').insert([{ entry_id: tarik, account_code: '1-10001', debit: 2000000, credit: 0 }, { entry_id: tarik, account_code: '1-10004', debit: 0, credit: 2000000 }]);
 
   // ---------- Interaksi pelanggan ----------
   for (const [c, u, t, day] of [
