@@ -103,9 +103,9 @@ test('gaji, aset, pajak pesanan, piutang berbunga', async () => {
   const a = (await get('/aset')).rows.find((x) => x.code === 'T01');
   assert.deepEqual([a.per_month, a.accumulated, a.book_value], [1000000, 12000000, 0], 'berhenti disusutkan setelah umur habis');
 
-  const proj = (await get(`/pendapatan?year=${year}`)).rows.find((r) => r.status === 'Completed');
+  const proj = [...(await get(`/pendapatan?year=${year}`)).rows, ...(await get(`/pendapatan?year=${year - 1}`)).rows].find((r) => r.status === 'Completed');
   assert.equal((await o.put(`${B}/pendapatan/${proj.id}`).send({ ppn_pct: 11, pph_pct: 0.5 })).status, 200);
-  const after = (await get(`/pendapatan?year=${year}`)).rows.find((r) => r.id === proj.id);
+  const after = [...(await get(`/pendapatan?year=${year}`)).rows, ...(await get(`/pendapatan?year=${year - 1}`)).rows].find((r) => r.id === proj.id);
   assert.equal(after.dpp + after.ppn, proj.total, 'total tagihan pelanggan tidak berubah');
   assert.equal((await get(`/laba-rugi/pesanan/${proj.id}`)).revenue, after.dpp);
 
